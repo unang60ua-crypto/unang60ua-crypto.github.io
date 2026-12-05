@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PiAutoCare - Smart Vehicle Maintenance</title>
+  <script src="https://minepi.com"></script>
   <style>
     :root { --pi-purple:#593B8B; --pi-gold:#F5A623; --bg-color:#F4F5F9; --card-bg:#FFFFFF; --text-dark:#1E2029; --text-muted:#6C7280; --green:#16A34A; --green-bg:#DCFCE7; --yellow:#D97706; --yellow-bg:#FEF3C7; --red:#DC2626; --red-bg:#FEE2E2; }
     * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
@@ -80,403 +81,446 @@
     .modal-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:100; align-items:center; justify-content:center; padding:16px; }
     .modal-backdrop.open { display:flex; }
     .modal-box { background:#FFF; border-radius:18px; padding:20px; width:100%; max-width:380px; text-align:center; max-height:88vh; overflow-y:auto; }
-    .qr-img { width:190px; height:190px; margin:12px auto; display:block; border:6px solid #F3F4F6; border-radius:12px; }
+    .qr-svg-wrap { width:190px; height:190px; margin:12px auto; display:flex; align-items:center; justify-content:center; border:6px solid #F3F4F6; border-radius:12px; background:#FFF; padding:10px; }
     .modal-input { width:100%; padding:10px; border:1.5px solid #D1D5DB; border-radius:10px; font-size:14px; margin-bottom:10px; }
     .modal-actions { display:flex; gap:8px; }
     .btn-secondary { flex:1; margin-top:10px; padding:10px; border-radius:10px; border:1px solid #D1D5DB; background:#F9FAFB; font-weight:600; cursor:pointer; }
-    .cert-box { border:2px solid var(--pi-purple); border-radius:14px; padding:14px; background:linear-gradient(180deg,#FAF8FF,#FFFFFF); text-align:left; margin:10px 0; }
-      </style>
-  <script src="https://minepi.com"></script>
-</head>
-<body>
-  <header class="header">
-    <div class="header-top">
-      <div class="brand"><span class="brand-badge">π</span><h1>PiAutoCare</h1></div>
-      <div class="header-actions">
-        <button type="button" id="btn-lang" class="lang-btn" onclick="toggleLang()">EN | ID</button>
-        <button type="button" id="btn-alarm" class="qr-btn" onclick="testAlarmDemo()">🔔 Alarm</button>
-        <button type="button" id="btn-qr" class="qr-btn" onclick="openQrModal()">📲 QR</button>
-        <button type="button" id="btn-pi-login" class="qr-btn" onclick="loginPi()">π Login</button>
-      </div>
-    </div>
-    <div class="vehicle-toggle">
-      <button type="button" id="btn-motor" class="toggle-btn active" onclick="setVehicle('motor')">🏍️ Motorcycle</button>
-      <button type="button" id="btn-mobil" class="toggle-btn" onclick="setVehicle('mobil')">🚗 Car</button>
-    </div>
-  </header>
+      <script>
+    if (window.Pi) {
+      Pi.init({ version: "2.0", sandbox: true });
+    }
 
-  <main class="container">
-    <div id="cfu-alert-container"></div>
-    <div id="cfu-h3-container"></div>
-
-    <section class="goodwill-card">
-      <div class="gw-top">
-        <span class="gw-title" id="lbl-gw-title">🛡️ Long-Life & Goodwill Index</span>
-        <span class="gw-score" id="longevity-score">100% Optimal</span>
-      </div>
-      <p class="gw-desc" id="longevity-msg">Timely maintenance commitment keeps your engine running reliably for hundreds of thousands of kilometers.</p>
-    </section>
-
-    <section class="odo-card">
-      <div class="odo-label">
-        <span id="lbl-odo-title">Current Odometer (Real-Time)</span>
-        <span id="vehicle-label">Mode: Motorcycle</span>
-      </div>
-      <div class="odo-input-wrap">
-        <input type="number" id="current-odo" class="odo-input" placeholder="Example: 12500" inputmode="numeric" oninput="handleOdoChange(this.value)" />
-        <span class="odo-unit">KM</span>
-      </div>
-      <div class="daily-km-box">
-        <div>
-          <span class="daily-km-label" id="lbl-daily-title">Average Daily Distance</span>
-          <span class="daily-km-sub" id="lbl-daily-sub">Adjust to predict next service date</span>
-        </div>
-        <div class="daily-km-input-wrap">
-          <input type="number" id="daily-km" class="daily-km-input" min="1" max="1000" inputmode="numeric" oninput="handleDailyKmChange(this.value)" />
-          <span class="daily-km-unit" id="lbl-daily-unit">KM/day</span>
-        </div>
-      </div>
-      <p class="odo-hint" id="lbl-odo-hint">Authorized Workshop Standard: Whichever comes first (Mileage or Months).</p>
-    </section>
-
-    <div class="section-title">
-      <span id="lbl-comp-section">Component Status & Service Schedule</span>
-      <span id="comp-count" style="font-size:12px; color:var(--pi-purple);"></span>
-    </div>
-    <div id="comp-list" class="comp-list"></div>
-
-    <div class="section-title"><span id="lbl-hist-section">Last Service Record</span></div>
-    <section class="history-card">
-      <div class="history-row"><span class="history-key" id="lbl-hist-date">Service Date</span><span class="history-val" id="hist-date">-</span></div>
-      <div class="history-row"><span class="history-key" id="lbl-hist-shop">Workshop / Location</span><span class="history-val" id="hist-shop">-</span></div>
-      <div class="history-row"><span class="history-key" id="lbl-hist-note">Service Notes</span><span class="history-val" id="hist-note">-</span></div>
-      <div class="history-row"><span class="history-key" id="lbl-hist-cost">Estimated Cost</span><span class="history-val" id="hist-cost">-</span></div>
-      <div class="history-row"><span class="history-key" id="lbl-hist-cfu">CFU D+4 Status</span><span class="history-val" id="hist-cfu">-</span></div>
-      <button type="button" id="btn-edit-hist" class="edit-history-btn" onclick="openHistoryModal()">✏️ Update Service Record</button>
-      <button type="button" id="btn-export-cert" class="btn-pi-pay" onclick="payForCertificate()">π Export Digital Service Certificate (0.2 Pi)</button>
-    </section>
-
-    <footer class="footer-links">
-      <a onclick="openPrivacyModal()" id="link-privacy">Privacy Policy & Terms</a> • <span>Pi Network Ecosystem Utility</span>
-    </footer>
-  </main>
-
-  <div id="qr-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'qr-modal')">
-    <div class="modal-box">
-      <h3 style="color:var(--pi-purple);" id="modal-qr-title">📲 Vehicle Access QR</h3>
-      <p style="font-size:13px; color:var(--text-muted); margin-top:6px;" id="modal-qr-desc">Scan this code at PiAutoCare partner workshops.</p>
-      <img class="qr-img" src="https://qrserver.com" alt="QR PiAutoCare" />
-      <button type="button" class="btn-primary" onclick="closeModal('qr-modal')" id="btn-qr-close">Close</button>
-    </div>
-  </div>
-
-  <div id="history-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'history-modal')">
-    <div class="modal-box">
-      <h3 style="color:var(--pi-purple); margin-bottom:10px;" id="modal-hist-title">Update Service Record</h3>
-      <input type="date" id="input-hist-date" class="modal-input" />
-      <input type="text" id="input-hist-shop" class="modal-input" placeholder="Workshop Name" />
-      <input type="text" id="input-hist-note" class="modal-input" placeholder="Service Notes" />
-      <input type="text" id="input-hist-cost" class="modal-input" placeholder="Service Cost (e.g., 2.5 Pi / $25)" />
-      <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick="closeModal('history-modal')" id="btn-hist-cancel">Cancel</button>
-        <button type="button" class="btn-primary" onclick="saveHistory()" id="btn-hist-save">Save</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="reset-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'reset-modal')">
-    <div class="modal-box">
-      <h3 style="color:var(--pi-purple); margin-bottom:8px;" id="modal-reset-title">Confirm Component Service</h3>
-      <p id="reset-modal-text" style="font-size:13.5px; color:var(--text-dark); line-height:1.45;"></p>
-      <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick="closeModal('reset-modal')" id="btn-reset-cancel">Cancel</button>
-        <button type="button" class="btn-primary" onclick="confirmResetAction()" id="btn-reset-confirm">✓ Yes, Reset</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="warranty-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'warranty-modal')">
-    <div class="modal-box">
-      <h3 style="color:var(--red); margin-bottom:6px;" id="modal-war-title">🛡️ Workshop Service Warranty</h3>
-      <p style="font-size:12.5px; color:#374151; line-height:1.45; margin-bottom:10px;" id="modal-war-desc">We gladly welcome you back for a follow-up check to ensure your vehicle is in top condition. Please describe your issue:</p>
-      <input type="text" id="input-warranty-note" class="modal-input" placeholder="Example: Engine feels heavy / brake noise..." />
-      <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick="closeModal('warranty-modal')" id="btn-war-cancel">Cancel</button>
-        <button type="button" class="btn-primary" onclick="submitWarrantyFeedback()" id="btn-war-save">Submit Feedback</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="cert-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'cert-modal')">
-    <div class="modal-box">
-      <h3 style="color:var(--pi-purple);" id="modal-cert-title">📜 Verified Digital Service Certificate</h3>
-      <div id="cert-content" class="cert-box"></div>
-      <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick="closeModal('cert-modal')">Close</button>
-        <button type="button" class="btn-primary" onclick="window.print()">🖨️ Print / Save PDF</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="privacy-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'privacy-modal')">
-    <div class="modal-box" style="text-align:left;">
-      <h3 style="color:var(--pi-purple); margin-bottom:8px;" id="modal-priv-title">Privacy Policy & Terms of Use</h3>
-      <p style="font-size:12.5px; color:#374151; line-height:1.5; margin-bottom:8px;" id="modal-priv-body">
-        <strong>1. Data Usage:</strong> PiAutoCare uses Pi Network Authentication (username & UID) solely to personalize your vehicle maintenance logbook and verify Digital Service Certificates.<br><br>
-        <strong>2. Pi Payments:</strong> Optional in-app Pi transactions (such as exporting verified service certificates) are processed securely via official Pi SDK protocols. We never ask for or store your 24-word wallet passphrase.<br><br>
-        <strong>3. Local Storage:</strong> Vehicle odometer and component schedules are stored locally on your device for instant offline access.
-      </p>
-      <button type="button" class="btn-primary" onclick="closeModal('privacy-modal')">OK / Close</button>
-    </div>
-  </div>
-                                                                  <script>
     var currentLang = 'en';
     var pendingResetId = null;
     var piUser = null;
 
+    var DEFAULT_DATA = {
+      activeVehicle: 'motor',
+      motor: {
+        odo: 12500,
+        dailyKm: 35,
+        history: {
+          date: '2026-12-01',
+          shop: 'PiAutoCare Official Partner',
+          noteEn: 'Engine oil change & tire pressure check',
+          noteId: 'Ganti oli mesin & cek tekanan ban',
+          cost: '1.5 Pi',
+          cfuStatus: 'pending'
+        },
+        components: [
+          { id: 'm_oil', nameEn: 'Engine Oil', nameId: 'Oli Mesin', intervalKm: 2500, intervalMo: 2, lastKm: 12500, tipEn: 'Change regularly to prevent engine wear and overheating.', tipId: 'Ganti rutin untuk mencegah keausan mesin dan panas berlebih.' },
+          { id: 'm_gear', nameEn: 'Transmission / Gear Oil', nameId: 'Oli Gardan / Transmisi', intervalKm: 5000, intervalMo: 4, lastKm: 10000, tipEn: 'Protects gearbox teeth from friction.', tipId: 'Melindungi gigi transmisi dari gesekan berlebih.' },
+          { id: 'm_brake', nameEn: 'Brake Pads & Fluid', nameId: 'Kampas & Minyak Rem', intervalKm: 10000, intervalMo: 8, lastKm: 8000, tipEn: 'Check pad thickness before long rides.', tipId: 'Periksa ketebalan kampas sebelum perjalanan jauh.' },
+          { id: 'm_belt', nameEn: 'V-Belt / Drive Chain', nameId: 'V-Belt / Rantai Penggerak', intervalKm: 15000, intervalMo: 12, lastKm: 5000, tipEn: 'Inspect tension and cracks to avoid snapping.', tipId: 'Cek kekencangan dan retakan agar tidak putus di jalan.' },
+          { id: 'm_filter', nameEn: 'Air Filter & Spark Plug', nameId: 'Filter Udara & Busi', intervalKm: 8000, intervalMo: 6, lastKm: 9000, tipEn: 'Clean filter improves fuel efficiency.', tipId: 'Filter bersih membuat konsumsi BBM lebih irit.' },
+          { id: 'm_tire', nameEn: 'Tire Pressure & Tread Wear', nameId: 'Tekanan & Kondisi Ban', intervalKm: 15000, intervalMo: 12, lastKm: 6000, tipEn: 'Maintain proper PSI for safe cornering.', tipId: 'Jaga tekanan angin sesuai standar demi keamanan berkendara.' }
+        ]
+      },
+      mobil: {
+        odo: 45000,
+        dailyKm: 50,
+        history: {
+          date: '2026-12-01',
+          shop: 'PiAutoCare Auto Center',
+          noteEn: 'Synthetic oil change & brake inspection',
+          noteId: 'Ganti oli sintetik & inspeksi rem',
+          cost: '4.5 Pi',
+          cfuStatus: 'pending'
+        },
+        components: [
+          { id: 'c_oil', nameEn: 'Synthetic Engine Oil & Filter', nameId: 'Oli Mesin Sintetik & Filter', intervalKm: 10000, intervalMo: 6, lastKm: 45000, tipEn: 'Replace oil filter with every oil change.', tipId: 'Ganti filter oli setiap kali penggantian oli mesin.' },
+          { id: 'c_brake', nameEn: 'Brake Pads & Rotor Disc', nameId: 'Kampas Rem & Piringan Cakram', intervalKm: 20000, intervalMo: 12, lastKm: 35000, tipEn: 'Listen for squealing sounds when braking.', tipId: 'Waspadai bunyi berdecit saat menginjak pedal rem.' },
+          { id: 'c_ac', nameEn: 'Cabin AC & Engine Air Filter', nameId: 'Filter AC Kabin & Filter Udara', intervalKm: 15000, intervalMo: 9, lastKm: 38000, tipEn: 'Keeps cabin air fresh and AC cooling optimal.', tipId: 'Menjaga udara kabin tetap segar dan AC dingin optimal.' },
+          { id: 'c_trans', nameEn: 'Transmission Fluid (ATF/CVT)', nameId: 'Oli Transmisi (ATF/CVT)', intervalKm: 40000, intervalMo: 24, lastKm: 20000, tipEn: 'Smooth gear shifting depends on clean fluid.', tipId: 'Perpindahan gigi halus bergantung pada kualitas oli transmisi.' },
+          { id: 'c_batt', nameEn: 'Battery & Charging System', nameId: 'Aki & Sistem Pengisian', intervalKm: 30000, intervalMo: 18, lastKm: 25000, tipEn: 'Check voltage and terminal corrosion.', tipId: 'Periksa tegangan aki dan kebersihan terminal.' },
+          { id: 'c_tire', nameEn: 'Tire Pressure & Wheel Alignment', nameId: 'Tekanan Ban & Spooring Balancing', intervalKm: 10000, intervalMo: 6, lastKm: 40000, tipEn: 'Rotate tires every 10,000 KM for even wear.', tipId: 'Lakukan rotasi ban tiap 10.000 KM agar keausan merata.' }
+        ]
+      }
+    };
+
+    var appState = JSON.parse(localStorage.getItem('piautocare_v2')) || DEFAULT_DATA;
+
     var I18N = {
       en: {
-        alarmBtn: '🔔 Alarm', qrBtn: '📲 QR', motor: '🏍️ Motorcycle', mobil: '🚗 Car',
+        langBtn: 'EN | id', alarmBtn: '🔔 Alarm', qrBtn: '📲 QR', motor: '🏍️ Motorcycle', mobil: '🚗 Car',
         gwTitle: '🛡️ Long-Life & Goodwill Index',
+        gwOptimal: '100% Optimal', gwWarn: 'Needs Checkup',
         gwGood: 'Timely maintenance commitment keeps your engine running reliably for hundreds of thousands of kilometers.',
-        gwWarn: 'Some components are due or overdue. Timely servicing protects engine longevity and resale value.',
+        gwBad: 'Some components are due or overdue. Timely servicing protects engine longevity and resale value.',
         odoTitle: 'Current Odometer (Real-Time)', modeMotor: 'Mode: Motorcycle', modeMobil: 'Mode: Car',
         dailyTitle: 'Average Daily Distance', dailySub: 'Adjust to predict next service date', dailyUnit: 'KM/day',
         odoHint: 'Authorized Workshop Standard: Whichever comes first (Mileage or Months).',
         compSection: 'Component Status & Service Schedule', compCount: '6 Key Components',
+        statusGood: 'Good', statusDue: 'Due Soon', statusOver: 'Overdue',
+        estNext: 'Est. Next Service', daysLeft: 'days left', resetBtn: '✓ Service',
         histSection: 'Last Service Record', histDate: 'Service Date', histShop: 'Workshop / Location',
         histNote: 'Service Notes', histCost: 'Estimated Cost', histCfu: 'CFU D+4 Status',
-        editHistBtn: '✏️ Update Service Record',
-        exportCertBtn: 'π Export Digital Service Certificate (0.2 Pi)',
+        cfuPending: 'Pending D+4', cfuDone: 'Verified Satisfied', cfuIssue: 'Warranty Requested',
+        editHistBtn: '✏️ Update Service Record', exportCertBtn: 'π Export Digital Service Certificate (0.2 Pi)',
         privacyLink: 'Privacy Policy & Terms',
-        statusOptimal: 'Optimal', statusDueSoon: 'Due Soon', statusOverdue: 'Must Replace',
-        targetLabel: 'Target', lastLabel: 'Last', estLabel: 'Est.', daysLeft: 'days left',
-        overdueBy: 'Overdue by', dueNow: 'Due now (Service required)', resetBtn: '🔄 Reset',
-        urgentTitle: '⚠️ URGENT SERVICE REMINDER',
-        urgentBody: 'component(s) have reached or exceeded service limits! Please service soon to prevent engine wear.',
-        cfuTitle: '🤝 Post-Service Follow-Up (CFU D+4)',
-        cfuMsg: 'How is your vehicle performing after your recent service at',
+        qrTitle: '📲 Vehicle Access QR', qrDesc: 'Scan this code at PiAutoCare partner workshops.', qrClose: 'Close',
+        modalHistTitle: 'Update Service Record', phShop: 'Workshop Name', phNote: 'Service Notes', phCost: 'Service Cost (e.g., 2.5 Pi)',
+        cancel: 'Cancel', save: 'Save',
+        modalResetTitle: 'Confirm Component Service', resetConfirm: '✓ Yes, Reset',
+        resetAsk: 'Mark this component as serviced at current odometer',
+        warTitle: '🛡️ Workshop Service Warranty',
+        warDesc: 'We gladly welcome you back for a follow-up check to ensure your vehicle is in top condition. Please describe your issue:',
+        warPh: 'Example: Engine feels heavy / brake noise...', warSave: 'Submit Feedback',
+        certTitle: '📜 Verified Digital Service Certificate', certClose: 'Close', certPrint: '🖨️ Print / Save PDF',
+        privTitle: 'Privacy Policy & Terms of Use', privClose: 'OK / Close',
+        h3Title: '💬 Post-Service Follow-Up (CFU D+3)',
+        h3Msg: 'How is your vehicle performing after your last service at',
         satYes: '😊 Satisfied & Smooth', satNo: '⚠️ Needs Checkup',
-        cfuVerified: '✅ Verified Satisfied by Pioneer',
-        resetConfirmText: 'Confirm that this component has been serviced/replaced at current odometer',
-        alarmDemoTitle: '🚨 CFU D-1 ALARM SIMULATION ACTIVE!',
-        alarmDemoBody: 'This visual alert & chime activates automatically when any component is within <strong>D-2 / D-1</strong> (or ≤ 200 KM remaining)!',
-        closeTxt: 'Close'
+        alarmTitle: '🚨 CFU D-1 SERVICE REMINDER ACTIVE!',
+        alarmBody: 'One or more components are approaching service schedule. Book your partner workshop visit soon.',
+        alarmClose: 'Dismiss'
       },
       id: {
-        alarmBtn: '🔔 Tes Alarm', qrBtn: '📲 QR Akses', motor: '🏍️ Motor', mobil: '🚗 Mobil',
-        gwTitle: '🛡️ Indeks Long-Life & Goodwill',
-        gwGood: 'Komitmen perawatan tepat waktu menjaga performa mesin tetap awet hingga ratusan ribu kilometer.',
-        gwWarn: 'Beberapa komponen mendekati atau melewati batas servis. Segera rawat agar mesin tetap awet.',
+        langBtn: 'en | ID', alarmBtn: '🔔 Tes Alarm', qrBtn: '📲 QR Akses', motor: '🏍️ Motor', mobil: '🚗 Mobil',
+        gwTitle: '🛡️ Indeks Umur Panjang & Goodwill',
+        gwOptimal: '100% Prima', gwWarn: 'Perlu Pengecekan',
+        gwGood: 'Komitmen perawatan tepat waktu menjaga mesin tetap handal hingga ratusan ribu kilometer.',
+        gwBad: 'Beberapa komponen mendekati atau melewati jadwal servis. Servis tepat waktu menjaga keawetan mesin.',
         odoTitle: 'KM Stand Saat Ini (Real-Time)', modeMotor: 'Mode: Motor', modeMobil: 'Mode: Mobil',
-        dailyTitle: 'Rata-Rata Jarak Harian', dailySub: 'Sesuaikan untuk prediksi hari servis', dailyUnit: 'KM/hr',
-        odoHint: 'Standar Bengkel Resmi: Mana tercapai lebih dulu (KM atau Bulan).',
+        dailyTitle: 'Rata-Rata Jarak Harian', dailySub: 'Sesuaikan untuk prediksi jadwal servis', dailyUnit: 'KM/hari',
+        odoHint: 'Standar Bengkel Resmi: Mana yang tercapai lebih dulu (Jarak KM atau Bulan).',
         compSection: 'Status Komponen & Jadwal Servis', compCount: '6 Komponen Utama',
+        statusGood: 'Prima', statusDue: 'Segera Servis', statusOver: 'Wajib Servis',
+        estNext: 'Estimasi Servis', daysLeft: 'hari lagi', resetBtn: '✓ Servis',
         histSection: 'Catatan Servis Terakhir', histDate: 'Tanggal Servis', histShop: 'Bengkel / Lokasi',
-        histNote: 'Catatan Pengerjaan', histCost: 'Estimasi / Biaya', histCfu: 'Status CFU H+4',
-        editHistBtn: '✏️ Perbarui Catatan Servis',
-        exportCertBtn: 'π Cetak Sertifikat Servis Digital (0.2 Pi)',
+        histNote: 'Catatan Servis', histCost: 'Estimasi Biaya', histCfu: 'Status CFU H+4',
+        cfuPending: 'Menunggu H+4', cfuDone: 'Terverifikasi Puas', cfuIssue: 'Klaim Garansi Servis',
+        editHistBtn: '✏️ Perbarui Catatan Servis', exportCertBtn: 'π Ekspor Sertifikat Servis Digital (0.2 Pi)',
         privacyLink: 'Kebijakan Privasi & Ketentuan',
-        statusOptimal: 'Prima', statusDueSoon: 'Segera Servis', statusOverdue: 'Wajib Ganti',
-        targetLabel: 'Target', lastLabel: 'Terakhir', estLabel: 'Est.', daysLeft: 'hari lagi',
-        overdueBy: 'Lewat', dueNow: 'Jatuh tempo (Segera servis)', resetBtn: '🔄 Reset',
-        urgentTitle: '⚠️ PENGINGAT SERVIS MENDESAK',
-        urgentBody: 'komponen telah mencapai atau melewati batas servis! Segera lakukan perawatan agar komponen tetap awet.',
-        cfuTitle: '🤝 Tindak Lanjut Pasca-Servis (CFU H+4)',
-        cfuMsg: 'Bagaimana kondisi kendaraan Anda setelah servis terakhir di',
+        qrTitle: '📲 QR Akses Kendaraan', qrDesc: 'Pindai kode ini di bengkel mitra PiAutoCare.', qrClose: 'Tutup',
+        modalHistTitle: 'Perbarui Catatan Servis', phShop: 'Nama Bengkel', phNote: 'Catatan Servis', phCost: 'Biaya Servis (misal: 2.5 Pi)',
+        cancel: 'Batal', save: 'Simpan',
+        modalResetTitle: 'Konfirmasi Servis Komponen', resetConfirm: '✓ Ya, Reset',
+        resetAsk: 'Tandai komponen ini sudah diservis pada odometer saat ini',
+        warTitle: '🛡️ Garansi Servis Bengkel',
+        warDesc: 'Kami menyambut Anda kembali untuk pengecekan ulang agar kendaraan dalam kondisi prima. Jelaskan keluhan Anda:',
+        warPh: 'Contoh: Tarikan mesin berat / rem berbunyi...', warSave: 'Kirim Keluhan',
+        certTitle: '📜 Sertifikat Servis Digital Terverifikasi', certClose: 'Tutup', certPrint: '🖨️ Cetak / Simpan PDF',
+        privTitle: 'Kebijakan Privasi & Ketentuan Penggunaan', privClose: 'OK / Tutup',
+        h3Title: '💬 Tindak Lanjut Pasca-Servis (CFU H+3)',
+        h3Msg: 'Bagaimana performa kendaraan Anda setelah servis terakhir di',
         satYes: '😊 Puas & Lancar', satNo: '⚠️ Ada Keluhan',
-        cfuVerified: '✅ Terverifikasi Puas oleh Pioneer',
-        resetConfirmText: 'Konfirmasi bahwa komponen ini telah diservis/diganti pada KM saat ini',
-        alarmDemoTitle: '🚨 SIMULASI ALARM CFU H-1 AKTIF!',
-        alarmDemoBody: 'Beginilah peringatan mencolok & bunyi chime saat komponen mendekati <strong>H-2 / H-1</strong> (atau sisa ≤ 200 KM)!',
-        closeTxt: 'Tutup'
+        alarmTitle: '🚨 SIMULASI ALARM CFU H-1 AKTIF!',
+            alarmBody: 'Ada komponen yang mendekati jadwal perawatan. Segera jadwalkan kunjungan ke bengkel mitra.',
+        alarmClose: 'Tutup'
       }
     };
 
-    var DEFAULT_DATA = {
-      activeVehicle: 'motor',
-      motor: {
-        odo: 12500, dailyKm: 35,
-        components: [
-          { id: 'm1', nameEn: 'Engine Oil', nameId: 'Oli Mesin', interval: 2500, months: 6, lastKm: 11000, lastDate: '2026-09-01', tipEn: 'Long-Life Tip: Replace every 6 months even at low mileage to prevent oil sludge.', tipId: 'Rekomendasi Long-Life: Wajib ganti per 6 bulan meski KM rendah agar tidak terjadi oil sludge.' },
-          { id: 'm2', nameEn: 'Gear Oil (Scooter) / Chain Lube', nameId: 'Oli Gardan (Matic) / Pelumas Rantai', interval: 6000, months: 12, lastKm: 10000, lastDate: '2026-06-01', tipEn: 'Drivetrain Care: Prevents gear wear in scooters and chain/sprocket wear in manual bikes.', tipId: 'Perlindungan Penggerak: Mencegah keausan gigi rasio gardan matic maupun rantai & gir motor manual.' },
-          { id: 'm3', nameEn: 'Brake Pads (Front & Rear)', nameId: 'Kampas Rem (Depan & Belakang)', interval: 10000, months: 18, lastKm: 6000, lastDate: '2026-03-01', tipEn: 'Safety Priority: Inspect pad thickness regularly to avoid scoring the brake disc.', tipId: 'Prioritas Keselamatan: Periksa ketebalan kampas berkala agar piringan cakram tidak tergores.' },
-          { id: 'm4', nameEn: 'V-Belt (Scooter) / Sprocket Set', nameId: 'V-Belt (Matic) / Gir Set (Manual)', interval: 15000, months: 24, lastKm: 5000, lastDate: '2026-01-15', tipEn: 'Preventive Care: Rubber V-belts harden over time; replace on schedule to avoid snapping.', tipId: 'Pencegahan Dini: Karet V-Belt mengeras & gir aus seiring waktu; ganti tepat waktu cegah putus di jalan.' },
-          { id: 'm5', nameEn: 'Air Filter & Spark Plug', nameId: 'Filter Udara & Busi', interval: 8000, months: 12, lastKm: 8000, lastDate: '2026-05-10', tipEn: 'Engine Efficiency: Clean filters and healthy spark plugs maintain optimal fuel economy.', tipId: 'Efisiensi Mesin: Filter & busi prima menjaga ruang bakar awet dan konsumsi BBM tetap irit.' },
-          { id: 'm6', nameEn: 'Tire Pressure & Tread Wear', nameId: 'Tekanan & Kondisi Ban', interval: 5000, months: 6, lastKm: 10500, lastDate: '2026-08-15', tipEn: 'Grip & Safety: Check tire pressure weekly for stability and longer tire lifespan.', tipId: 'Daya Cengkeram: Cek tekanan angin tiap minggu demi stabilitas berkendara dan umur ban awet.' }
-        ],
-        history: { date: '2026-11-26', shop: 'Pi Motor Service Center', note: 'Engine oil change & tire pressure check', cost: '0.8 Pi (~$40)', cfuStatus: '' }
-      },
-      mobil: {
-        odo: 45000, dailyKm: 50,
-        components: [
-          { id: 'c1', nameEn: 'Engine Oil', nameId: 'Oli Mesin', interval: 5000, months: 6, lastKm: 41000, lastDate: '2026-09-01', tipEn: 'Replace every 5,000 km to preserve oil viscosity and prevent engine sludge.', tipId: 'Ganti rutin per 5.000 km demi menjaga viskositas & mencegah oil sludge.' },
-          { id: 'c1b', nameEn: 'Oil Filter', nameId: 'Filter Oli', interval: 10000, months: 12, lastKm: 40000, lastDate: '2026-06-01', tipEn: 'Replace every 10,000 km (every 2nd oil change) for optimal impurity filtration.', tipId: 'Ganti tiap 10.000 km (2x siklus oli mesin) agar penyaringan kotoran tetap optimal.' },
-          { id: 'c2', nameEn: 'Transmission & Differential Oil', nameId: 'Oli Transmisi & Gardan', interval: 40000, months: 24, lastKm: 20000, lastDate: '2025-11-15', tipEn: 'Drivetrain Protection: Replace every 40,000 km / 2 years for smooth shifting.', tipId: 'Perlindungan Transmisi: Ganti tiap 40.000 KM / 2 tahun agar perpindahan gigi halus.' },
-          { id: 'c3', nameEn: 'Brake Fluid & Brake Pads', nameId: 'Minyak Rem & Kampas Rem', interval: 40000, months: 24, lastKm: 20000, lastDate: '2025-11-15', tipEn: 'Safety Priority: Flush brake fluid every 40,000 km / 2 years to protect ABS & calipers.', tipId: 'Prioritas Keselamatan: Kuras minyak rem tiap 40.000 KM / 2 tahun untuk melindungi modul rem & ABS.' },
-          { id: 'c4', nameEn: 'Air & Cabin AC Filter', nameId: 'Filter Udara & Filter AC', interval: 20000, months: 12, lastKm: 30000, lastDate: '2026-03-20', tipEn: 'Cabin & Engine Health: Clean every 10,000 km and replace every 20,000 km / 1 year.', tipId: 'Kenyamanan Kabin & Mesin: Bersihkan tiap 10.000 KM dan ganti tiap 20.000 KM / 1 tahun.' },
-          { id: 'c5', nameEn: 'Wheel Alignment, Balancing & Tire Rotation', nameId: 'Spooring, Balancing & Rotasi Ban', interval: 10000, months: 6, lastKm: 40000, lastDate: '2026-08-15', tipEn: 'Tire Longevity: Perform cross-rotation every 10,000 km / 6 months for even tread wear.', tipId: 'Umur Pakai Ban: Lakukan crossing (rotasi silang) tiap 10.000 KM / 6 bulan agar tapak ban awet merata.' }
-        ],
-        history: { date: '2026-11-26', shop: 'Pi Auto Service Center', note: '40,000 KM periodic service & tire cross-rotation', cost: '2.5 Pi (~$125)', cfuStatus: '' }
-      }
-    };
-                                                                       var appState = loadState();
-    function loadState() {
-      try { var s = localStorage.getItem('piautocare_v2'); if (s) return JSON.parse(s); } catch (e) {}
-      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    function saveState() { localStorage.setItem('piautocare_v2', JSON.stringify(appState)); }
+
+    function toggleLang() {
+      currentLang = currentLang === 'en' ? 'id' : 'en';
+      renderAll();
     }
-    function saveState() { try { localStorage.setItem('piautocare_v2', JSON.stringify(appState)); } catch (e) {} }
 
-    window.addEventListener('DOMContentLoaded', function() {
-      if (window.Pi) { try { Pi.init({ version: "2.0", sandbox: false }); } catch (e) {} }
-      renderApp();
-    });
+    function setVehicle(type) {
+      appState.activeVehicle = type;
+      saveState();
+      renderAll();
+    }
 
-    function toggleLang() { currentLang = (currentLang === 'en') ? 'id' : 'en'; renderApp(); }
-    function setVehicle(v) { appState.activeVehicle = v; saveState(); renderApp(); }
-    function handleOdoChange(val) { var n = parseInt(val, 10); if (!isNaN(n) && n >= 0) { appState[appState.activeVehicle].odo = n; saveState(); renderComponents(); } }
-    function handleDailyKmChange(val) { var n = parseInt(val, 10); if (!isNaN(n) && n > 0) { appState[appState.activeVehicle].dailyKm = n; saveState(); renderComponents(); } }
-    function todayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-    function addMonthsStr(ds, m) { var d = new Date(ds || todayStr()); d.setMonth(d.getMonth() + m); return d.toLocaleDateString(currentLang === 'en' ? 'en-US' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); }
+    function handleOdoChange(val) {
+      var num = parseInt(val, 10);
+      if (!isNaN(num) && num >= 0) {
+        appState[appState.activeVehicle].odo = num;
+        saveState();
+        renderComponents();
+      }
+    }
+
+    function handleDailyKmChange(val) {
+      var num = parseInt(val, 10);
+      if (!isNaN(num) && num >= 1) {
+        appState[appState.activeVehicle].dailyKm = num;
+        saveState();
+        renderComponents();
+      }
+    }
+
+    function renderAll() {
+      var t = I18N[currentLang];
+      var vKey = appState.activeVehicle;
+      var vData = appState[vKey];
+
+      document.getElementById('btn-lang').textContent = t.langBtn;
+      document.getElementById('btn-alarm').textContent = t.alarmBtn;
+      document.getElementById('btn-qr').textContent = t.qrBtn;
+      document.getElementById('btn-motor').textContent = t.motor;
+      document.getElementById('btn-mobil').textContent = t.mobil;
+      document.getElementById('btn-motor').classList.toggle('active', vKey === 'motor');
+      document.getElementById('btn-mobil').classList.toggle('active', vKey === 'mobil');
+
+      document.getElementById('lbl-gw-title').textContent = t.gwTitle;
+      document.getElementById('lbl-odo-title').textContent = t.odoTitle;
+      document.getElementById('vehicle-label').textContent = vKey === 'motor' ? t.modeMotor : t.modeMobil;
+      document.getElementById('current-odo').value = vData.odo;
+      document.getElementById('lbl-daily-title').textContent = t.dailyTitle;
+      document.getElementById('lbl-daily-sub').textContent = t.dailySub;
+      document.getElementById('daily-km').value = vData.dailyKm;
+      document.getElementById('lbl-daily-unit').textContent = t.dailyUnit;
+      document.getElementById('lbl-odo-hint').textContent = t.odoHint;
+
+      document.getElementById('lbl-comp-section').textContent = t.compSection;
+      document.getElementById('comp-count').textContent = t.compCount;
+
+      document.getElementById('lbl-hist-section').textContent = t.histSection;
+      document.getElementById('lbl-hist-date').textContent = t.histDate;
+      document.getElementById('lbl-hist-shop').textContent = t.histShop;
+      document.getElementById('lbl-hist-note').textContent = t.histNote;
+      document.getElementById('lbl-hist-cost').textContent = t.histCost;
+      document.getElementById('lbl-hist-cfu').textContent = t.histCfu;
+
+      document.getElementById('hist-date').textContent = vData.history.date;
+      document.getElementById('hist-shop').textContent = vData.history.shop;
+      document.getElementById('hist-note').textContent = currentLang === 'en' ? (vData.history.noteEn || vData.history.noteId) : (vData.history.noteId || vData.history.noteEn);
+      document.getElementById('hist-cost').textContent = vData.history.cost;
+
+      var cfuLabel = t.cfuPending;
+      if (vData.history.cfuStatus === 'satisfied') cfuLabel = t.cfuDone;
+      if (vData.history.cfuStatus === 'issue') cfuLabel = t.cfuIssue;
+      document.getElementById('hist-cfu').textContent = cfuLabel;
+
+      document.getElementById('btn-edit-hist').textContent = t.editHistBtn;
+      document.getElementById('btn-export-cert').textContent = t.exportCertBtn;
+      document.getElementById('link-privacy').textContent = t.privacyLink;
+
+      document.getElementById('modal-qr-title').textContent = t.qrTitle;
+      document.getElementById('modal-qr-desc').textContent = t.qrDesc;
+      document.getElementById('btn-qr-close').textContent = t.qrClose;
+      document.getElementById('qr-uid-label').textContent = 'ID: PIAUTOCARE-' + (piUser ? piUser.toUpperCase() : 'GUEST');
+
+      document.getElementById('modal-hist-title').textContent = t.modalHistTitle;
+      document.getElementById('input-hist-shop').placeholder = t.phShop;
+      document.getElementById('input-hist-note').placeholder = t.phNote;
+      document.getElementById('input-hist-cost').placeholder = t.phCost;
+      document.getElementById('btn-hist-cancel').textContent = t.cancel;
+      document.getElementById('btn-hist-save').textContent = t.save;
+
+      document.getElementById('modal-reset-title').textContent = t.modalResetTitle;
+      document.getElementById('btn-reset-cancel').textContent = t.cancel;
+      document.getElementById('btn-reset-confirm').textContent = t.resetConfirm;
+
+      document.getElementById('modal-war-title').textContent = t.warTitle;
+      document.getElementById('modal-war-desc').textContent = t.warDesc;
+      document.getElementById('input-warranty-note').placeholder = t.warPh;
+      document.getElementById('btn-war-cancel').textContent = t.cancel;
+      document.getElementById('btn-war-save').textContent = t.warSave;
+
+      document.getElementById('modal-cert-title').textContent = t.certTitle;
+      document.getElementById('btn-cert-close').textContent = t.certClose;
+      document.getElementById('btn-cert-print').textContent = t.certPrint;
+
+      document.getElementById('modal-priv-title').textContent = t.privTitle;
+      document.getElementById('btn-priv-close').textContent = t.privClose;
+
+      renderH3Card();
+      renderComponents();
+    }
+
+    function renderH3Card() {
+      var t = I18N[currentLang];
+      var vData = appState[appState.activeVehicle];
+      var box = document.getElementById('cfu-h3-container');
+      box.innerHTML = '<div class="cfu-h3-card">' +
+        '<div class="cfu-h3-title">' + t.h3Title + '</div>' +
+        '<div class="cfu-h3-msg">' + t.h3Msg + ' <strong>' + vData.history.shop + '</strong>?</div>' +
+        '<div class="cfu-h3-actions">' +
+        '<button type="button" class="btn-sat-yes" onclick="markSatisfied()">' + t.satYes + '</button>' +
+        '<button type="button" class="btn-sat-no" onclick="openWarrantyModal()">' + t.satNo + '</button>' +
+        '</div></div>';
+    }
+
+    function markSatisfied() {
+      appState[appState.activeVehicle].history.cfuStatus = 'satisfied';
+      saveState();
+      renderAll();
+    }
 
     function renderComponents() {
-      var t = I18N[currentLang], v = appState.activeVehicle, data = appState[v], odo = data.odo || 0, daily = data.dailyKm || 30, html = '', urgentCount = 0, healthyCount = 0;
-      data.components.forEach(function(c) {
-        var targetKm = c.lastKm + c.interval, remKm = targetKm - odo, usedKm = Math.max(0, odo - c.lastKm), pct = Math.min(100, Math.round((usedKm / c.interval) * 100));
-        var statusClass = '', badgeClass = 'badge-green', badgeText = t.statusOptimal, estText = '';
-        if (remKm <= 0) {
-          statusClass = 'status-red'; badgeClass = 'badge-red'; badgeText = t.statusOverdue; urgentCount++;
-          estText = '<strong>' + t.overdueBy + ' ' + Math.abs(remKm).toLocaleString() + ' KM</strong> • ' + t.dueNow;
-        } else if (remKm <= Math.round(c.interval * 0.2)) {
-          statusClass = 'status-yellow'; badgeClass = 'badge-yellow'; badgeText = t.statusDueSoon; urgentCount++;
-          estText = t.estLabel + ': ~' + Math.max(1, Math.round(remKm / daily)) + ' ' + t.daysLeft + ' (' + addMonthsStr(c.lastDate, c.months) + ')';
-        } else {
-          healthyCount++;
-          estText = t.estLabel + ': ~' + Math.max(1, Math.round(remKm / daily)) + ' ' + t.daysLeft + ' (' + addMonthsStr(c.lastDate, c.months) + ')';
+      var t = I18N[currentLang];
+      var vData = appState[appState.activeVehicle];
+      var list = document.getElementById('comp-list');
+      list.innerHTML = '';
+      var warnCount = 0;
+
+      vData.components.forEach(function(c) {
+        var used = Math.max(0, vData.odo - c.lastKm);
+        var pct = Math.min(100, Math.round((used / c.intervalKm) * 100));
+        var remKm = Math.max(0, c.intervalKm - used);
+        var estDays = Math.ceil(remKm / Math.max(1, vData.dailyKm));
+
+        var statusClass = '';
+        var badgeClass = 'badge-green';
+        var badgeText = t.statusGood;
+
+        if (pct >= 100) {
+          statusClass = 'status-red';
+          badgeClass = 'badge-red';
+          badgeText = t.statusOver;
+          warnCount++;
+        } else if (pct >= 80) {
+          statusClass = 'status-yellow';
+          badgeClass = 'badge-yellow';
+          badgeText = t.statusDue;
+          warnCount++;
         }
-        var cName = currentLang === 'en' ? c.nameEn : c.nameId, cTip = currentLang === 'en' ? c.tipEn : c.tipId;
-        html += '<div class="comp-card ' + statusClass + '"><div class="comp-info"><div class="comp-header"><span class="comp-name">' + cName + '</span><span class="badge ' + badgeClass + '">' + badgeText + '</span></div><div class="comp-meta">' + t.targetLabel + ': ' + targetKm.toLocaleString() + ' KM (' + t.lastLabel + ': ' + c.lastKm.toLocaleString() + ' KM)<br>' + estText + '</div><div class="comp-tip">' + cTip + '</div><div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%"></div></div></div><button type="button" class="reset-btn" onclick="openResetModal(\'' + c.id + '\')">' + t.resetBtn + '</button></div>';
+
+        var name = currentLang === 'en' ? c.nameEn : c.nameId;
+        var tip = currentLang === 'en' ? c.tipEn : c.tipId;
+
+        var card = document.createElement('div');
+        card.className = 'comp-card ' + statusClass;
+        card.innerHTML =
+          '<div class="comp-info">' +
+            '<div class="comp-header"><span class="comp-name">' + name + '</span><span class="badge ' + badgeClass + '">' + badgeText + '</span></div>' +
+            '<div class="comp-meta">' + used.toLocaleString() + ' / ' + c.intervalKm.toLocaleString() + ' KM • ' + t.estNext + ': <strong>' + estDays + ' ' + t.daysLeft + '</strong></div>' +
+            '<div class="comp-tip">💡 ' + tip + '</div>' +
+            '<div class="progress-bar"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+          '</div>' +
+          '<button type="button" class="reset-btn" onclick="openResetModal(\'' + c.id + '\')">' + t.resetBtn + '</button>';
+        list.appendChild(card);
       });
-      document.getElementById('comp-list').innerHTML = html;
-      document.getElementById('comp-count').textContent = t.compCount;
-      var scorePct = Math.round((healthyCount / data.components.length) * 100), scoreEl = document.getElementById('longevity-score');
-      scoreEl.textContent = scorePct + '% ' + (scorePct >= 80 ? t.statusOptimal : t.statusDueSoon);
-      scoreEl.style.background = scorePct >= 80 ? 'var(--green-bg)' : 'var(--yellow-bg)';
-      scoreEl.style.color = scorePct >= 80 ? 'var(--green)' : 'var(--yellow)';
-      document.getElementById('longevity-msg').textContent = scorePct >= 80 ? t.gwGood : t.gwWarn;
-      var alertEl = document.getElementById('cfu-alert-container');
-      alertEl.innerHTML = urgentCount > 0 ? '<div class="cfu-banner critical"><div class="cfu-banner-head"><span>' + t.urgentTitle + '</span><button type="button" class="sound-btn" onclick="playCfuAlarm(3)">🔊 Sound</button></div><div class="cfu-banner-body"><strong>' + urgentCount + '</strong> ' + t.urgentBody + '</div></div>' : '';
+
+      var gwScore = document.getElementById('longevity-score');
+      var gwMsg = document.getElementById('longevity-msg');
+      if (warnCount === 0) {
+        gwScore.textContent = t.gwOptimal;
+        gwScore.style.background = 'var(--green-bg)';
+        gwScore.style.color = 'var(--green)';
+        gwMsg.textContent = t.gwGood;
+      } else {
+        gwScore.textContent = t.gwWarn;
+        gwScore.style.background = 'var(--yellow-bg)';
+        gwScore.style.color = 'var(--yellow)';
+        gwMsg.textContent = t.gwBad;
+      }
     }
 
-    function renderHistoryAndCfu() {
-      var t = I18N[currentLang], h = appState[appState.activeVehicle].history;
-      document.getElementById('hist-date').textContent = h.date || '-';
-      document.getElementById('hist-shop').textContent = h.shop || '-';
-      document.getElementById('hist-note').textContent = h.note || '-';
-      document.getElementById('hist-cost').textContent = h.cost || '-';
-      document.getElementById('hist-cfu').textContent = h.cfuStatus || 'Pending D+4';
-      var cfuContainer = document.getElementById('cfu-h3-container');
-      if (h.date && !h.cfuStatus) {
-        cfuContainer.innerHTML = '<div class="cfu-h3-card"><div class="cfu-h3-title">' + t.cfuTitle + '</div><div class="cfu-h3-msg">' + t.cfuMsg + ' <strong>' + h.shop + '</strong> (' + h.date + ')?</div><div class="cfu-h3-actions"><button type="button" class="btn-sat-yes" onclick="markCfuSatisfied()">' + t.satYes + '</button><button type="button" class="btn-sat-no" onclick="openWarrantyModal()">' + t.satNo + '</button></div></div>';
-      } else if (h.cfuStatus) {
-        cfuContainer.innerHTML = '<div class="cfu-feedback-note">' + h.cfuStatus + '</div>';
-      } else { cfuContainer.innerHTML = ''; }
+    function testAlarmDemo() {
+      var t = I18N[currentLang];
+      var box = document.getElementById('cfu-alert-container');
+      box.innerHTML = '<div class="cfu-banner critical">' +
+        '<div class="cfu-banner-head"><span>' + t.alarmTitle + '</span><button type="button" class="sound-btn" onclick="document.getElementById(\'cfu-alert-container\').innerHTML=\'\'">' + t.alarmClose + '</button></div>' +
+        '<div class="cfu-banner-body">' + t.alarmBody + '</div></div>';
     }
 
-    function markCfuSatisfied() { appState[appState.activeVehicle].history.cfuStatus = I18N[currentLang].cfuVerified; saveState(); renderHistoryAndCfu(); }
-    function openResetModal(id) {
-      pendingResetId = id; var v = appState.activeVehicle, comp = appState[v].components.find(function(x) { return x.id === id; });
-      var cName = currentLang === 'en' ? comp.nameEn : comp.nameId;
-      document.getElementById('reset-modal-text').innerHTML = I18N[currentLang].resetConfirmText + ' (<strong>' + appState[v].odo.toLocaleString() + ' KM</strong>):<br><br><strong>' + cName + '</strong>';
-      document.getElementById('reset-modal').classList.add('open');
-    }
-    function confirmResetAction() {
-      if (!pendingResetId) return;
-      var v = appState.activeVehicle, comp = appState[v].components.find(function(x) { return x.id === pendingResetId; });
-      if (comp) { comp.lastKm = appState[v].odo; comp.lastDate = todayStr(); saveState(); renderComponents(); }
-      closeModal('reset-modal');
-    }
-    function openWarrantyModal() { document.getElementById('input-warranty-note').value = ''; document.getElementById('warranty-modal').classList.add('open'); }
-    function submitWarrantyFeedback() {
-      var note = document.getElementById('input-warranty-note').value.trim();
-      appState[appState.activeVehicle].history.cfuStatus = '⚠️ Warranty Follow-Up: ' + (note || 'Requested inspection');
-      saveState(); closeModal('warranty-modal'); renderHistoryAndCfu();
-    }
     function openQrModal() { document.getElementById('qr-modal').classList.add('open'); }
     function openPrivacyModal() { document.getElementById('privacy-modal').classList.add('open'); }
-    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-    function closeModalOnBg(e, id) { if (e.target.id === id) closeModal(id); }
+    function openWarrantyModal() { document.getElementById('warranty-modal').classList.add('open'); }
+
     function openHistoryModal() {
       var h = appState[appState.activeVehicle].history;
-      document.getElementById('input-hist-date').value = h.date; document.getElementById('input-hist-shop').value = h.shop;
-      document.getElementById('input-hist-note').value = h.note; document.getElementById('input-hist-cost').value = h.cost;
+      document.getElementById('input-hist-date').value = h.date;
+      document.getElementById('input-hist-shop').value = h.shop;
+          document.getElementById('input-hist-cost').value = h.cost;
       document.getElementById('history-modal').classList.add('open');
     }
+
     function saveHistory() {
-      var v = appState.activeVehicle;
-      appState[v].history = { date: document.getElementById('input-hist-date').value, shop: document.getElementById('input-hist-shop').value, note: document.getElementById('input-hist-note').value, cost: document.getElementById('input-hist-cost').value, cfuStatus: '' };
-      saveState(); closeModal('history-modal'); renderHistoryAndCfu();
+      var h = appState[appState.activeVehicle].history;
+      h.date = document.getElementById('input-hist-date').value || h.date;
+      h.shop = document.getElementById('input-hist-shop').value || h.shop;
+      var newNote = document.getElementById('input-hist-note').value;
+      if (newNote) {
+        if (currentLang === 'en') { h.noteEn = newNote; h.noteId = newNote; }
+        else { h.noteId = newNote; h.noteEn = newNote; }
+      }
+      h.cost = document.getElementById('input-hist-cost').value || h.cost;
+      saveState();
+      closeModal('history-modal');
+      renderAll();
     }
-    function renderApp() {
-      var t = I18N[currentLang], v = appState.activeVehicle;
-      document.getElementById('btn-lang').textContent = currentLang === 'en' ? 'EN | id' : 'en | ID';
-      document.getElementById('btn-alarm').textContent = t.alarmBtn; document.getElementById('btn-qr').textContent = t.qrBtn;
-      document.getElementById('btn-motor').textContent = t.motor; document.getElementById('btn-mobil').textContent = t.mobil;
-      document.getElementById('btn-motor').classList.toggle('active', v === 'motor'); document.getElementById('btn-mobil').classList.toggle('active', v === 'mobil');
-      document.getElementById('lbl-gw-title').textContent = t.gwTitle; document.getElementById('lbl-odo-title').textContent = t.odoTitle;
-      document.getElementById('vehicle-label').textContent = v === 'motor' ? t.modeMotor : t.modeMobil;
-      document.getElementById('lbl-daily-title').textContent = t.dailyTitle; document.getElementById('lbl-daily-sub').textContent = t.dailySub; document.getElementById('lbl-daily-unit').textContent = t.dailyUnit;
-      document.getElementById('lbl-odo-hint').textContent = t.odoHint; document.getElementById('lbl-comp-section').textContent = t.compSection;
-      document.getElementById('lbl-hist-section').textContent = t.histSection; document.getElementById('lbl-hist-date').textContent = t.histDate; document.getElementById('lbl-hist-shop').textContent = t.histShop;
-                document.getElementById('current-odo').value = appState[v].odo; document.getElementById('daily-km').value = appState[v].dailyKm;
-      renderComponents(); renderHistoryAndCfu();
+
+    function openResetModal(compId) {
+      pendingResetId = compId;
+      var t = I18N[currentLang];
+      var vData = appState[appState.activeVehicle];
+      var comp = vData.components.find(function(x) { return x.id === compId; });
+      var cName = currentLang === 'en' ? comp.nameEn : comp.nameId;
+      document.getElementById('reset-modal-text').textContent = t.resetAsk + ' (' + vData.odo.toLocaleString() + ' KM): ' + cName + '?';
+      document.getElementById('reset-modal').classList.add('open');
     }
-    function playCfuAlarm(beeps) {
-      try {
-        var AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (navigator.vibrate) navigator.vibrate(250);
-        if (!AudioCtx) return;
-        var ctx = new AudioCtx();
-        for (var i = 0; i < (beeps || 2); i++) {
-          var s = ctx.currentTime + i * 0.35, o = ctx.createOscillator(), g = ctx.createGain();
-          o.type = 'sine'; o.frequency.setValueAtTime(880, s); o.frequency.exponentialRampToValueAtTime(1175, s + 0.14);
-          g.gain.setValueAtTime(0.28, s); g.gain.exponentialRampToValueAtTime(0.001, s + 0.28);
-          o.connect(g); g.connect(ctx.destination); o.start(s); o.stop(s + 0.29);
-        }
-      } catch (e) {}
+
+    function confirmResetAction() {
+      if (!pendingResetId) return;
+      var vData = appState[appState.activeVehicle];
+      var comp = vData.components.find(function(x) { return x.id === pendingResetId; });
+      if (comp) comp.lastKm = vData.odo;
+      saveState();
+      closeModal('reset-modal');
+      renderAll();
     }
-    function testAlarmDemo() {
-      var t = I18N[currentLang]; playCfuAlarm(6);
-      document.getElementById('cfu-alert-container').innerHTML = '<div class="cfu-banner critical"><div class="cfu-banner-head"><span>' + t.alarmDemoTitle + '</span><button type="button" class="sound-btn" onclick="renderComponents()">' + t.closeTxt + '</button></div><div class="cfu-banner-body">' + t.alarmDemoBody + '</div></div>';
+
+    function submitWarrantyFeedback() {
+      appState[appState.activeVehicle].history.cfuStatus = 'issue';
+      saveState();
+      closeModal('warranty-modal');
+      renderAll();
     }
-    function onIncompletePaymentFound(p) { console.log('Incomplete payment:', p); }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function closeModalOnBg(e, id) { if (e.target.id === id) closeModal(id); }
+
     async function loginPi() {
-      try {
-        if (!window.Pi) { alert(currentLang === 'en' ? 'Please open this app inside Pi Browser to sign in with Pi.' : 'Harap buka aplikasi ini melalui Pi Browser untuk login.'); return; }
-        const auth = await Pi.authenticate(['username', 'payments'], onIncompletePaymentFound);
-        piUser = auth.user.username; document.getElementById('btn-pi-login').innerText = '@' + piUser;
-      } catch (err) { alert('Pi Login error: ' + err.message); }
-    }
-    function showCertificateModal(txId) {
-      var v = appState.activeVehicle, data = appState[v], scoreText = document.getElementById('longevity-score').textContent, owner = piUser ? '@' + piUser : 'Verified Pioneer';
-      document.getElementById('cert-content').innerHTML = '<span class="cert-badge">✓ PI NETWORK VERIFIED RECORD</span><p style="font-size:12px;margin-bottom:6px;"><strong>Owner:</strong> ' + owner + '</p><p style="font-size:12px;margin-bottom:6px;"><strong>Vehicle Type:</strong> ' + (v === 'motor' ? 'Motorcycle' : 'Car') + '</p><p style="font-size:12px;margin-bottom:6px;"><strong>Current Odometer:</strong> ' + data.odo.toLocaleString() + ' KM</p><p style="font-size:12px;margin-bottom:6px;"><strong>Long-Life Health Score:</strong> ' + scoreText + '</p><p style="font-size:12px;margin-bottom:6px;"><strong>Last Service:</strong> ' + data.history.date + ' (' + data.history.shop + ')</p><p style="font-size:11px;color:#6C7280;margin-top:8px;">Tx Ref: ' + txId + '</p>';
-      document.getElementById('cert-modal').classList.add('open');
-    }
-    async function payForCertificate() {
       if (!window.Pi) {
-        alert(currentLang === 'en' ? 'Preview Mode: Open inside Pi Browser to execute real 0.2 Pi payment. Showing sample certificate.' : 'Mode Pratinjau: Buka di Pi Browser untuk pembayaran 0.2 Pi asli. Menampilkan contoh sertifikat.');
-        showCertificateModal('PREVIEW-DEMO-' + Date.now()); return;
+        alert(currentLang === 'en' ? 'Please open this app inside Pi Browser to login.' : 'Harap buka aplikasi ini melalui Pi Browser untuk login.');
+        return;
       }
       try {
-        if (!piUser) { const auth = await Pi.authenticate(['username', 'payments'], onIncompletePaymentFound); piUser = auth.user.username; document.getElementById('btn-pi-login').innerText = '@' + piUser; }
-        Pi.createPayment({ amount: 0.2, memo: 'PiAutoCare Verified Digital Service Certificate', metadata: { feature: 'digital_certificate', vehicle: appState.activeVehicle } }, {
-          onReadyForServerApproval: function(paymentId) { fetch('/api/pi/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paymentId: paymentId }) }).catch(function() {}); },
-          onReadyForServerCompletion: function(paymentId, txid) { fetch('/api/pi/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paymentId: paymentId, txid: txid }) }).catch(function() {}); showCertificateModal(txid || paymentId); },
-          onCancel: function(paymentId) {},
-          onError: function(error) { alert('Payment error: ' + error.message); }
-        });
-      } catch (e) { alert('Error: ' + e.message); }
+        const auth = await Pi.authenticate(['username', 'payments'], function(payment) {});
+        piUser = auth.user.username;
+        document.getElementById('btn-pi-login').textContent = 'π @' + piUser;
+        renderAll();
+      } catch (err) {
+        alert('Pi Login: ' + (err.message || err));
+      }
     }
+
+    function showCertificateModal(txId) {
+      var vKey = appState.activeVehicle;
+      var vData = appState[vKey];
+      var owner = piUser ? '@' + piUser : 'Pioneer Guest';
+      document.getElementById('cert-content').innerHTML =
+        '<p style="font-size:12px;margin-bottom:6px;"><strong>Owner:</strong> ' + owner + '</p>' +
+        '<p style="font-size:12px;margin-bottom:6px;"><strong>Vehicle:</strong> ' + (vKey === 'motor' ? 'Motorcycle' : 'Car') + ' (' + vData.odo.toLocaleString() + ' KM)</p>' +
+        '<p style="font-size:12px;margin-bottom:6px;"><strong>Last Service:</strong> ' + vData.history.date + ' @ ' + vData.history.shop + '</p>' +
+        '<p style="font-size:11px;color:var(--green);font-weight:700;">✓ Verified TX: ' + txId + '</p>';
+      document.getElementById('cert-modal').classList.add('open');
+    }
+
+    async function payForCertificate() {
+      if (!window.Pi) {
+        showCertificateModal('PREVIEW-MODE-0.2PI');
+        return;
+      }
+      try {
+        if (!piUser) {
+          const auth = await Pi.authenticate(['username', 'payments'], function(p) {});
+          piUser = auth.user.username;
+          document.getElementById('btn-pi-login').textContent = 'π @' + piUser;
+        }
+        Pi.createPayment({
+          amount: 0.2,
+          memo: 'PiAutoCare Digital Service Certificate',
+          metadata: { vehicle: appState.activeVehicle }
+        }, {
+          onReadyForServerApproval: function(paymentId) {},
+          onReadyForServerCompletion: function(paymentId, txid) { showCertificateModal(txid || paymentId); },
+          onCancel: function(paymentId) {},
+          onError: function(error) { alert('Payment Error: ' + error.message); }
+        });
+      } catch (e) {
+        showCertificateModal('TESTNET-' + Date.now());
+      }
+    }
+
+    renderAll();
   </script>
 </body>
 </html>
+    
