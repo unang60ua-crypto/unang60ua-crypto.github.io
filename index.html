@@ -85,7 +85,156 @@
     .modal-input { width:100%; padding:10px; border:1.5px solid #D1D5DB; border-radius:10px; font-size:14px; margin-bottom:10px; }
     .modal-actions { display:flex; gap:8px; }
     .btn-secondary { flex:1; margin-top:10px; padding:10px; border-radius:10px; border:1px solid #D1D5DB; background:#F9FAFB; font-weight:600; cursor:pointer; }
-      <script>
+          .cert-box { border:2px solid var(--pi-purple); border-radius:14px; padding:14px; background:linear-gradient(180deg,#FAF8FF,#FFFFFF); text-align:left; margin:10px 0; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-top">
+      <div class="brand"><span class="brand-badge">π</span><h1>PiAutoCare</h1></div>
+      <div class="header-actions">
+        <button type="button" id="btn-lang" class="lang-btn" onclick="toggleLang()">EN | id</button>
+        <button type="button" id="btn-alarm" class="qr-btn" onclick="testAlarmDemo()">🔔 Alarm</button>
+        <button type="button" id="btn-qr" class="qr-btn" onclick="openQrModal()">📲 QR</button>
+        <button type="button" id="btn-pi-login" class="qr-btn" onclick="loginPi()">π Login</button>
+      </div>
+    </div>
+    <div class="vehicle-toggle">
+      <button type="button" id="btn-motor" class="toggle-btn active" onclick="setVehicle('motor')">🏍️ Motorcycle</button>
+      <button type="button" id="btn-mobil" class="toggle-btn" onclick="setVehicle('mobil')">🚗 Car</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="cfu-alert-container"></div>
+    <div id="cfu-h3-container"></div>
+
+    <section class="goodwill-card">
+      <div class="gw-top">
+        <span class="gw-title" id="lbl-gw-title">🛡️ Long-Life & Goodwill Index</span>
+        <span class="gw-score" id="longevity-score">100% Optimal</span>
+      </div>
+      <p class="gw-desc" id="longevity-msg">Timely maintenance commitment keeps your engine running reliably for hundreds of thousands of kilometers.</p>
+    </section>
+
+    <section class="odo-card">
+      <div class="odo-label">
+        <span id="lbl-odo-title">Current Odometer (Real-Time)</span>
+        <span id="vehicle-label">Mode: Motorcycle</span>
+      </div>
+      <div class="odo-input-wrap">
+        <input type="number" id="current-odo" class="odo-input" placeholder="Example: 12500" inputmode="numeric" oninput="handleOdoChange(this.value)" />
+        <span class="odo-unit">KM</span>
+      </div>
+      <div class="daily-km-box">
+        <div>
+          <span class="daily-km-label" id="lbl-daily-title">Average Daily Distance</span>
+          <span class="daily-km-sub" id="lbl-daily-sub">Adjust to predict next service date</span>
+        </div>
+        <div class="daily-km-input-wrap">
+          <input type="number" id="daily-km" class="daily-km-input" min="1" max="1000" inputmode="numeric" oninput="handleDailyKmChange(this.value)" />
+          <span class="daily-km-unit" id="lbl-daily-unit">KM/day</span>
+        </div>
+      </div>
+      <p class="odo-hint" id="lbl-odo-hint">Authorized Workshop Standard: Whichever comes first (Mileage or Months).</p>
+    </section>
+
+    <div class="section-title">
+      <span id="lbl-comp-section">Component Status & Service Schedule</span>
+      <span id="comp-count" style="font-size:12px; color:var(--pi-purple);"></span>
+    </div>
+    <div id="comp-list" class="comp-list"></div>
+
+    <div class="section-title"><span id="lbl-hist-section">Last Service Record</span></div>
+    <section class="history-card">
+      <div class="history-row"><span class="history-key" id="lbl-hist-date">Service Date</span><span class="history-val" id="hist-date">-</span></div>
+      <div class="history-row"><span class="history-key" id="lbl-hist-shop">Workshop / Location</span><span class="history-val" id="hist-shop">-</span></div>
+      <div class="history-row"><span class="history-key" id="lbl-hist-note">Service Notes</span><span class="history-val" id="hist-note">-</span></div>
+      <div class="history-row"><span class="history-key" id="lbl-hist-cost">Estimated Cost</span><span class="history-val" id="hist-cost">-</span></div>
+      <div class="history-row"><span class="history-key" id="lbl-hist-cfu">CFU D+4 Status</span><span class="history-val" id="hist-cfu">-</span></div>
+      <button type="button" id="btn-edit-hist" class="edit-history-btn" onclick="openHistoryModal()">✏️ Update Service Record</button>
+      <button type="button" id="btn-export-cert" class="btn-pi-pay" onclick="payForCertificate()">π Export Digital Service Certificate (0.2 Pi)</button>
+    </section>
+
+    <footer class="footer-links">
+      <a onclick="openPrivacyModal()" id="link-privacy">Privacy Policy & Terms</a> • <span>Pi Network Ecosystem Utility</span>
+    </footer>
+  </main>
+
+  <div id="qr-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'qr-modal')">
+    <div class="modal-box">
+      <h3 style="color:var(--pi-purple);" id="modal-qr-title">📲 Vehicle Access QR</h3>
+      <p style="font-size:13px; color:var(--text-muted); margin-top:6px;" id="modal-qr-desc">Scan this code at PiAutoCare partner workshops.</p>
+      <div class="qr-svg-wrap">
+        <svg viewBox="0 0 100 100" width="160" height="160" xmlns="http://w3.org">
+          <path fill="#1E2029" d="M5,5 h30 v30 h-30 z M10,10 v20 h20 v-20 z M15,15 h10 v10 h-10 z M65,5 h30 v30 h-30 z M70,10 v20 h20 v-20 z M75,15 h10 v10 h-10 z M5,65 h30 v30 h-30 z M10,70 v20 h20 v-20 z M15,75 h10 v10 h-10 z M42,5 h6 v12 h-6 z M52,10 h6 v15 h-6 z M42,25 h16 v6 h-16 z M5,42 h15 v6 h-15 z M25,42 h12 v12 h-12 z M42,42 h16 v16 h-16 z M65,42 h12 v6 h-12 z M82,42 h13 v16 h-13 z M42,65 h10 v12 h-10 z M58,65 h16 v10 h-16 z M80,65 h15 v30 h-15 z M42,83 h30 v12 h-30 z"/>
+        </svg>
+      </div>
+      <p id="qr-uid-label" style="font-size:11.5px; color:var(--pi-purple); font-weight:700; margin-bottom:6px;">ID: PIAUTOCARE-GUEST</p>
+      <button type="button" class="btn-primary" onclick="closeModal('qr-modal')" id="btn-qr-close">Close</button>
+    </div>
+  </div>
+
+  <div id="history-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'history-modal')">
+    <div class="modal-box">
+      <h3 style="color:var(--pi-purple); margin-bottom:10px;" id="modal-hist-title">Update Service Record</h3>
+      <input type="date" id="input-hist-date" class="modal-input" />
+      <input type="text" id="input-hist-shop" class="modal-input" placeholder="Workshop Name" />
+      <input type="text" id="input-hist-note" class="modal-input" placeholder="Service Notes" />
+      <input type="text" id="input-hist-cost" class="modal-input" placeholder="Service Cost (e.g., 2.5 Pi / $25)" />
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="closeModal('history-modal')" id="btn-hist-cancel">Cancel</button>
+        <button type="button" class="btn-primary" onclick="saveHistory()" id="btn-hist-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="reset-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'reset-modal')">
+    <div class="modal-box">
+      <h3 style="color:var(--pi-purple); margin-bottom:8px;" id="modal-reset-title">Confirm Component Service</h3>
+      <p id="reset-modal-text" style="font-size:13.5px; color:var(--text-dark); line-height:1.45;"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="closeModal('reset-modal')" id="btn-reset-cancel">Cancel</button>
+        <button type="button" class="btn-primary" onclick="confirmResetAction()" id="btn-reset-confirm">✓ Yes, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="warranty-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'warranty-modal')">
+    <div class="modal-box">
+      <h3 style="color:var(--red); margin-bottom:6px;" id="modal-war-title">🛡️ Workshop Service Warranty</h3>
+      <p style="font-size:12.5px; color:#374151; line-height:1.45; margin-bottom:10px;" id="modal-war-desc">We gladly welcome you back for a follow-up check to ensure your vehicle is in top condition. Please describe your issue:</p>
+      <input type="text" id="input-warranty-note" class="modal-input" placeholder="Example: Engine feels heavy / brake noise..." />
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="closeModal('warranty-modal')" id="btn-war-cancel">Cancel</button>
+        <button type="button" class="btn-primary" onclick="submitWarrantyFeedback()" id="btn-war-save">Submit Feedback</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cert-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'cert-modal')">
+    <div class="modal-box">
+      <h3 style="color:var(--pi-purple);" id="modal-cert-title">📜 Verified Digital Service Certificate</h3>
+      <div id="cert-content" class="cert-box"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="closeModal('cert-modal')" id="btn-cert-close">Close</button>
+        <button type="button" class="btn-primary" onclick="window.print()" id="btn-cert-print">🖨️ Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="privacy-modal" class="modal-backdrop" onclick="closeModalOnBg(event, 'privacy-modal')">
+    <div class="modal-box" style="text-align:left;">
+      <h3 style="color:var(--pi-purple); margin-bottom:8px;" id="modal-priv-title">Privacy Policy & Terms of Use</h3>
+      <p style="font-size:12.5px; color:#374151; line-height:1.5; margin-bottom:8px;" id="modal-priv-body">
+        <strong>1. Data Usage:</strong> PiAutoCare uses Pi Network Authentication (username & UID) solely to personalize your vehicle maintenance logbook and verify Digital Service Certificates.<br><br>
+        <strong>2. Pi Payments:</strong> Optional in-app Pi transactions (such as exporting verified service certificates) are processed securely via official Pi SDK protocols. We never ask for or store your 24-word wallet passphrase.<br><br>
+        <strong>3. Local Storage:</strong> Vehicle odometer and component schedules are stored locally on your device for instant offline access.
+      </p>
+      <button type="button" class="btn-primary" onclick="closeModal('privacy-modal')" id="btn-priv-close">OK / Close</button>
+    </div>
+  </div>
+                                 <script>
     if (window.Pi) {
       Pi.init({ version: "2.0", sandbox: true });
     }
