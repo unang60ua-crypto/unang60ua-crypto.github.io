@@ -653,27 +653,41 @@
           piUser = auth.user.username;
           document.getElementById('btn-pi-login').textContent = 'π @' + piUser;
             }
-    Pi.createPayment({
-      amount: 0.2,
-      memo: 'PiAutoCare Digital Service Certificate',
-      metadata: { vehicle: appState.activeVehicle }
-    }, {
-      onReadyForServerApproval: function(paymentId'https://vercel.app', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'approve', paymentId: paymentId })
+            Pi.createPayment({
+          amount: 0.2,
+          memo: 'PiAutoCare Digital Service Certificate',
+          metadata: { vehicle: appState.activeVehicle }
+        }, {
+          onReadyForServerApproval: function(paymentId) {
+            fetch('https://vercel.app', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'approve', paymentId: paymentId })
+            });
+          },
+          onReadyForServerCompletion: function(paymentId, txid) {
+            fetch('https://vercel.app', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'complete', paymentId: paymentId, txid: txid })
+            }).then(function() {
+              showCertificateModal(txid);
+            });
+          },
+          onCancel: function(paymentId) {},
+          onError: function(error) {
+            alert('Pi Payment Error: ' + (error && error.message ? error.message : error));
+          }
         });
-      },
-      onReadyForServerCompletion: function(paymentId, txid) {
-        fetch('https://vercel.app', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'complete', paymentId: paymentId, txid: txid })
-        }).then(function() {
-          showCertificateModal(txid);
-        });
-      },
-      onCancel: function(paymentId) {},
-      onError: function(error) {}
-    });
-                                   
+      } catch (err) {
+        alert('Pi Payment: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    if (window.Pi) {
+      Pi.init({ version: "2.0", sandbox: true });
+    }
+    renderAll();
+  </script>
+</body>
+</html>
