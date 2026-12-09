@@ -658,8 +658,7 @@
       memo: 'PiAutoCare Digital Service Certificate',
       metadata: { vehicle: appState.activeVehicle }
     }, {
-      onReadyForServerApproval: function(paymentId) {
-        fetch('https://vercel.app', {
+      onReadyForServerApproval: function(paymentId'https://vercel.app', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'approve', paymentId: paymentId })
