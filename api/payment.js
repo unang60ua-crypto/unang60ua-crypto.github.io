@@ -22,9 +22,11 @@ export default async function handler(req, res) {
     "Content-Type": "application/json",
   };
 
+  const baseUrl = "https://minepi.com";
+
   try {
     if (action === "approve") {
-      const response = await fetch(`https://minepi.com{paymentId}/approve`, {
+      const response = await fetch(baseUrl + paymentId + "/approve", {
         method: "POST",
         headers: piHeaders,
       });
@@ -33,7 +35,10 @@ export default async function handler(req, res) {
     }
 
     if (action === "complete") {
-      const response = await fetch(`https://minepi.com{paymentId}/complete`, {
+      if (!txid) {
+        return res.status(400).json({ error: "txid wajib diisi untuk complete" });
+      }
+      const response = await fetch(baseUrl + paymentId + "/complete", {
         method: "POST",
         headers: piHeaders,
         body: JSON.stringify({ txid }),
@@ -46,4 +51,4 @@ export default async function handler(req, res) {
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
-    }
+}
