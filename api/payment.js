@@ -22,7 +22,7 @@ export default async function handler(req, res) {
     "Content-Type": "application/json",
   };
 
-  const baseUrl = "https://minepi.com";
+  const baseUrl = "https://api.minepi.com";
 
   try {
     if (action === "approve") {
