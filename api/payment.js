@@ -1,5 +1,5 @@
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "https://github.io");
+  res.setHeader("Access-Control-Allow-Origin", "https://unang60ua-crypto.github.io");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
@@ -22,7 +22,8 @@ export default async function handler(req, res) {
     "Content-Type": "application/json",
   };
 
-  const baseUrl = "https://api.minepi.com";
+  const baseUrl = "https://api.minepi.com/v2/payments/
+    ";
 
   try {
     if (action === "approve") {
