@@ -659,14 +659,18 @@
           metadata: { vehicle: appState.activeVehicle }
         }, {
           onReadyForServerApproval: function(paymentId) {
-            fetch('https://vercel.app', {
+        fetch('https://little-king-e4ca.unangasikin5.workers.dev/approve', {
+            
+
+              
+                                   
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ action: 'approve', paymentId: paymentId })
             });
           },
           onReadyForServerCompletion: function(paymentId, txid) {
-            fetch('https://vercel.app', {
+          fetch('https://little-king-e4ca.unangasikin5.workers.dev/complete', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ action: 'complete', paymentId: paymentId, txid: txid })
