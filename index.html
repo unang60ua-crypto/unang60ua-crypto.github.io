@@ -659,7 +659,7 @@
           metadata: { vehicle: appState.activeVehicle }
         }, {
           onReadyForServerApproval: function(paymentId) {
-        fetch('https://little-king-e4ca.unangasikin5.workers.dev/approve', {
+        fetch('https://curly-hill-09a6.unangasikin5.workers.dev/approve', {
             
 
               
@@ -670,7 +670,7 @@
             });
           },
           onReadyForServerCompletion: function(paymentId, txid) {
-          fetch('https://little-king-e4ca.unangasikin5.workers.dev/complete', {
+          fetch('https://curly-hill-09a6.unangasikin5.workers.dev/complete', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ action: 'complete', paymentId: paymentId, txid: txid })
