@@ -793,6 +793,62 @@
       }
     }
     window.print = downloadCertificate;
+    function downloadCertificate() {
+      var certEl = document.getElementById('cert-content');
+      var btn = document.getElementById('btn-cert-print');
+      if (!certEl) return;
+
+      var lines = certEl.innerText.split('\n').map(function(s) { return s.trim(); }).filter(Boolean);
+      var canvas = document.createElement('canvas');
+      canvas.width = 900;
+      canvas.height = 560;
+      var ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#FAF8FF';
+      ctx.fillRect(0, 0, 900, 560);
+      ctx.strokeStyle = '#593B8B';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(20, 20, 860, 520);
+
+      ctx.fillStyle = '#593B8B';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText('PiAutoCare Digital Service Certificate', 55, 85);
+
+      ctx.fillStyle = '#F5A623';
+      ctx.fillRect(55, 105, 790, 5);
+
+      var y = 165;
+      lines.forEach(function(line) {
+        if (line.indexOf('Verified TX:') !== -1 || line.length > 42) {
+          ctx.fillStyle = '#16A34A';
+          ctx.font = 'bold 21px monospace';
+          var part1 = line.slice(0, 44);
+          var part2 = line.slice(44);
+          ctx.fillText(part1, 55, y);
+          if (part2) { y += 32; ctx.fillText(part2, 55, y); }
+        } else {
+          ctx.fillStyle = '#1E2029';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.fillText(line, 55, y);
+        }
+        y += 52;
+      });
+
+      var dataUrl = canvas.toDataURL('image/png');
+      if (btn) btn.innerText = '✅ Siap Disimpan';
+      certEl.innerHTML = '<img src="' + dataUrl + '" style="width:100%; border-radius:10px; display:block;" />' +
+        '<p style="font-size:11.5px; color:#16A34A; font-weight:700; margin-top:8px; text-align:center;">✅ Tekan & tahan gambar di atas untuk Simpan ke Galeri</p>';
+
+      canvas.toBlob(function(blob) {
+        if (blob && navigator.canShare) {
+          var file = new File([blob], 'PiAutoCare-Certificate.png', { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'PiAutoCare Digital Service Certificate' }).catch(function() {});
+          }
+        }
+      }, 'image/png');
+    }
+    window.print = downloadCertificate;
 
     if (window.Pi) {
       Pi.init({ version: "2.0", sandbox: true });
