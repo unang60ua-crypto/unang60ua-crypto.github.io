@@ -218,7 +218,8 @@
       <div id="cert-content" class="cert-box"></div>
       <div class="modal-actions">
         <button type="button" class="btn-secondary" onclick="closeModal('cert-modal')" id="btn-cert-close">Close</button>
-        <button type="button" class="btn-primary" onclick="window.print()" id="btn-cert-print">🖨️ Print / Save PDF</button>
+                <button type="button" class="btn-primary" onclick="downloadCertificate()" id="btn-cert-print">📥 Download Certificate</button>
+        
       </div>
     </div>
   </div>
@@ -687,6 +688,77 @@
         alert('Pi Payment: ' + (err && err.message ? err.message : err));
       }
     }
+    // 1. Fungsi Download Sertifikat Anti-Macet untuk Pi Browser
+    function downloadCertificate() {
+      var certEl = document.getElementById('cert-content');
+      if (!certEl) return;
+
+      function doCapture() {
+        html2canvas(certEl, { scale: 2, backgroundColor: '#FFFFFF' }).then(function(canvas) {
+          var dataUrl = canvas.toDataURL('image/png');
+          if (window.Pi && typeof Pi.shareFile === 'function') {
+            Pi.shareFile({
+              file: dataUrl,
+              filename: 'PiAutoCare-Certificate.png',
+              mimeType: 'image/png',
+              title: 'PiAutoCare Service Certificate'
+            }).catch(function() {
+              fallbackDownload(dataUrl);
+            });
+          } else {
+            fallbackDownload(dataUrl);
+          }
+        });
+      }
+
+      function fallbackDownload(url) {
+        var link = document.createElement('a');
+        link.download = 'PiAutoCare-Certificate.png';
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+
+      if (typeof html2canvas === 'undefined') {
+        var s = document.createElement('script');
+        s.src = 'https://cloudflare.com';
+        s.onload = doCapture;
+        document.head.appendChild(s);
+      } else {
+        doCapture();
+      }
+    }
+
+    // 2. Perbaikan Suara Alarm agar berbunyi keras & jelas di Pi Browser
+    var alarmAudioCtx = null;
+    function playBeepSequence() {
+      try {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!alarmAudioCtx) alarmAudioCtx = new AudioCtx();
+        if (alarmAudioCtx.state === 'suspended') alarmAudioCtx.resume();
+
+        var now = alarmAudioCtx.currentTime;
+        [0, 0.25, 0.5].forEach(function(offset) {
+          var osc = alarmAudioCtx.createOscillator();
+          var gain = alarmAudioCtx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(880, now + offset);
+          gain.gain.setValueAtTime(0.6, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + offset + 0.18);
+          osc.connect(gain);
+          gain.connect(alarmAudioCtx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.18);
+        });
+      } catch (e) {}
+    }
+
+    var origTestAlarm = window.testAlarmDemo;
+    window.testAlarmDemo = function() {
+      playBeepSequence();
+      if (typeof origTestAlarm === 'function') origTestAlarm();
+    };
 
     if (window.Pi) {
       Pi.init({ version: "2.0", sandbox: true });
