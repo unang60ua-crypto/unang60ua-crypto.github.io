@@ -855,69 +855,86 @@
     }
     window.print = downloadCertificate;
     function downloadCertificate() {
-      var certEl = document.getElementById('cert-content');
-      var btn = document.getElementById('btn-cert-print');
-      if (!certEl || certEl.dataset.done === '1') return;
+  var certEl = document.getElementById('cert-content');
+  var btn = document.getElementById('btn-cert-print');
+  if (!certEl || certEl.dataset.done === '1') return;
 
-      var rawText = certEl.innerText.trim();
-      var lines = rawText.split('\n').map(function(s) { return s.trim(); }).filter(Boolean);
-      var canvas = document.createElement('canvas');
-      canvas.width = 900;
-      canvas.height = 560;
-      var ctx = canvas.getContext('2d');
+  var rawText = certEl.innerText.trim();
+  var lines = rawText.split('\n').map(function(s) { return s.trim(); }).filter(Boolean);
+  var canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 560;
+  var ctx = canvas.getContext('2d');
 
-      ctx.fillStyle = '#FAF8FF';
-      ctx.fillRect(0, 0, 900, 560);
-      ctx.strokeStyle = '#593B8B';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(20, 20, 860, 520);
+  ctx.fillStyle = '#FAF8FF';
+  ctx.fillRect(0, 0, 900, 560);
+  ctx.strokeStyle = '#593B8B';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(20, 20, 860, 520);
 
-      ctx.fillStyle = '#593B8B';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.fillText('PiAutoCare Digital Service Certificate', 55, 85);
+  ctx.fillStyle = '#593B8B';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillText('PiAutoCare Digital Service Certificate', 55, 85);
 
-      ctx.fillStyle = '#F5A623';
-      ctx.fillRect(55, 105, 790, 5);
+  ctx.fillStyle = '#F5A623';
+  ctx.fillRect(55, 105, 790, 5);
 
-      var y = 165;
-      lines.forEach(function(line) {
-        if (line.indexOf('Verified TX:') !== -1 || line.length > 42) {
-          ctx.fillStyle = '#16A34A';
-          ctx.font = 'bold 21px monospace';
-          var part1 = line.slice(0, 44);
-          var part2 = line.slice(44);
-          ctx.fillText(part1, 55, y);
-          if (part2) { y += 32; ctx.fillText(part2, 55, y); }
+  var y = 165;
+  lines.forEach(function(line) {
+    if (line.indexOf('Verified TX:') !== -1) {
+      ctx.fillStyle = '#1565C0';
+      ctx.font = 'bold 21px monospace';
+      var part1 = line.slice(0, 44);
+      var part2 = line.slice(44);
+      ctx.fillText(part1, 55, y);
+      if (part2) { y += 32; ctx.fillText(part2, 55, y); }
+    } else if (line.indexOf('Last Service:') !== -1) {
+      ctx.fillStyle = '#16A34A';
+      ctx.font = 'bold 23px sans-serif';
+      var words = line.split(' ');
+      var currentLine = '';
+      words.forEach(function(word) {
+        var testLine = currentLine ? currentLine + ' ' + word : word;
+        if (ctx.measureText(testLine).width > 780 && currentLine) {
+          ctx.fillText(currentLine, 55, y);
+          y += 34;
+          currentLine = word;
         } else {
-          ctx.fillStyle = '#1E2029';
-          ctx.font = 'bold 26px sans-serif';
-          ctx.fillText(line, 55, y);
+          currentLine = testLine;
         }
-        y += 52;
       });
-
-      var dataUrl = canvas.toDataURL('image/png');
-      certEl.dataset.done = '1';
-
-      if (window.Pi && typeof Pi.shareFile === 'function') {
-        Pi.shareFile({
-          file: dataUrl,
-          filename: 'PiAutoCare-Certificate.png',
-          mimeType: 'image/png',
-          title: 'PiAutoCare Service Certificate'
-        }).catch(function() {});
-      }
-
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText('PiAutoCare Verified Certificate\n' + rawText).catch(function() {});
-      }
-
-      certEl.innerHTML = '<img src="' + dataUrl + '" style="width:100%; border-radius:10px; display:block;" />' +
-        '<p style="font-size:11.5px; color:#16A34A; font-weight:700; margin-top:8px; text-align:center;">✅ Data Sertifikat Disalin! Silakan Screenshot layar ini untuk menyimpan gambar.</p>';
-
-      if (btn) btn.innerText = '✅ Tersalin & Siap Screenshot';
+      if (currentLine) ctx.fillText(currentLine, 55, y);
+    } else {
+      ctx.fillStyle = '#1E2029';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(line, 55, y);
     }
-    window.print = downloadCertificate;
+    y += 52;
+  });
+
+  var dataUrl = canvas.toDataURL('image/png');
+  certEl.dataset.done = '1';
+
+  if (window.Pi && typeof Pi.shareFile === 'function') {
+    Pi.shareFile({
+      file: dataUrl,
+      filename: 'PiAutoCare-Certificate.png',
+      mimeType: 'image/png',
+      title: 'PiAutoCare Service Certificate'
+    }).catch(function() {});
+  }
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText('PiAutoCare Verified Certificate\n' + rawText).catch(function() {});
+  }
+
+  certEl.innerHTML = '<img src="' + dataUrl + '" style="width:100%; border-radius:8px; display:block;" />' +
+    '<p style="font-size:11.5px; color:#16A34A; font-weight:bold; margin-top:10px; text-align:center;">✅ Data Sertifikat Disalin! Silakan Screenshot layar ini untuk menyimpan gambar.</p>';
+
+  if (btn) btn.innerText = '✅ Tersalin & Siap Screenshot';
+}
+window.print = downloadCertificate;
+
 
     if (window.Pi) {
       Pi.init({ version: "2.0", sandbox: true });
